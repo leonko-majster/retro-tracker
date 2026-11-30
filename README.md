@@ -129,3 +129,7 @@ Tests: `v69test.cjs` plus a realistic-face pass (`v69r-probe.cjs` / `v69rtest.cj
 ## v6.9.2-unstick
 **Drop a stuck name when the face is clearly someone else.** After SKANUJ TWARZ / IMIĘ the current track was marked manual and kept that name even when a different face filled the box (descriptor distance to the saved person was ~1.0, well above the 0.45 / 0.58 thresholds). A clear mismatch (`d > MAYBE_D`) now unsets the manual name so the box can show NIEZNANY or another saved person. Ambiguous distances keep the confirmed name (avoids flicker).
 Tests: `v69test.cjs`, `v69rtest.cjs` (ControlFace10k synthetic faces, CC BY 4.0, not shipped).
+
+## v6.9.3-rematch
+**Rematch a confirmed face about once a second.** v6.9.2 could drop a stuck name when the descriptor clearly belonged to someone else, but `matchTick` only re-checked a `known` track every 6 seconds. In that window the box kept the old name (and the old distance) even if a different face was already in frame. Confirmed faces are now re-checked every 1 s; unconfirmed stays at 0.6 s. Thresholds are unchanged (`KNOWN_D` 0.45, `MAYBE_D` 0.58).
+Tests: `v69test.cjs`, `v69rtest.cjs` (ControlFace10k synthetic faces, CC BY 4.0, not shipped).
