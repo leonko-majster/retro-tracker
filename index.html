@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="app-version" content="2026-11-16-v6.8.3-engine-recover">
+<meta name="app-version" content="2026-11-30-v6.9-face-enroll">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Data Center">
@@ -367,6 +367,36 @@ body.gh #bCatch{display:flex}
 .compact #gfb{font-size:26px}
 .lay-land #bCatch{position:fixed;width:60px;height:60px;margin:0;left:auto;bottom:auto;font-size:22px;right:calc(max(12px,var(--sar)) + 2px);top:calc(50% - 32px - 70px)}   /* right-edge column, directly above the shutter */
 .lay-land #gfb{top:calc(50% + 70px)}
+
+/* v6.9 multi-angle face enrollment */
+#bFace{position:absolute;z-index:15;left:max(8px,var(--sal));bottom:calc(var(--barh) + 72px);border:1px solid var(--fg);background:rgba(0,0,0,.72);color:var(--fg);padding:7px 10px;font-size:16px;letter-spacing:1px;line-height:1.05;text-align:center;max-width:min(46vw,220px);text-shadow:0 0 6px rgba(51,255,102,.45);box-shadow:0 0 10px rgba(51,255,102,.18);-webkit-user-select:none;user-select:none}
+#bFace:active{background:rgba(var(--fg-rgb),.35)}
+.compact #bFace{font-size:14px;padding:6px 8px;bottom:calc(var(--barh) + 64px)}
+.lay-land #bFace{left:max(8px,var(--sal));top:auto;bottom:calc(var(--barh) + 12px);max-width:160px}
+body.enroll #bFace,body.gh #bFace,#card.show ~ #bFace,#ncard.show ~ #bFace{display:none}
+#enroll{display:none;position:absolute;inset:0;z-index:16;pointer-events:none}
+#enroll.on{display:block}
+#enHead{position:absolute;left:50%;transform:translateX(-50%);top:calc(122px + var(--sat));width:min(90%,420px);text-align:center;background:rgba(0,0,0,.78);border:1px solid var(--fg);padding:6px 10px 8px;pointer-events:none;z-index:16}
+#enWho,#enPose,#enProg,#enHint{position:static;left:auto;transform:none;max-width:none;text-shadow:0 0 6px #000,0 0 8px rgba(51,255,102,.55)}
+#enWho{font-size:16px;letter-spacing:2px;color:var(--dim)}
+#enPose{font-size:34px;letter-spacing:2px;white-space:nowrap}
+#enProg{font-size:22px}
+#enHint{font-size:18px;color:var(--fg);white-space:pre-line;line-height:1.1;opacity:.9}
+#enFb{position:absolute;left:50%;transform:translateX(-50%);top:calc(50% + 78px);font-size:28px;letter-spacing:1px;background:rgba(0,0,0,.7);padding:1px 10px;border:1px solid var(--faint);text-align:center;max-width:90%;text-shadow:0 0 6px #000}
+#enFb[data-k=ok]{color:var(--fg)}
+#enFb[data-k=pose],#enFb[data-k=far],#enFb[data-k=none],#enFb[data-k=many],#enFb[data-k=blur],#enFb[data-k=other]{color:#ffd0d8;text-shadow:0 0 8px rgba(255,90,130,.8),0 0 2px #000}
+.compact #enHead{top:calc(108px + var(--sat));padding:4px 8px 6px}
+.compact #enPose{font-size:26px}.compact #enFb{font-size:22px}.compact #enHint{font-size:16px}
+#enBtns{pointer-events:auto;position:absolute;left:max(8px,var(--sal));bottom:calc(var(--barh) + 14px);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#enBtns button{padding:6px 10px;font-size:18px;background:rgba(0,0,0,.72)}
+#enBtns button:disabled{opacity:.35}
+.compact #enBtns button{font-size:16px;padding:5px 8px}
+.lay-land #enHead{top:calc(8px + var(--sat));width:min(56%,440px)}
+.lay-land #enFb{top:calc(50% + 40px)}
+.lay-land #enBtns{left:max(8px,var(--sal));bottom:calc(var(--barh) + 10px);top:auto}
+.lay-land #bFace{bottom:calc(var(--barh) + 12px)}
+body.enroll #card,body.enroll #toast{display:none!important}
+body.enroll #bShot{box-shadow:0 0 16px var(--fg),0 0 4px var(--fg)}
 </style>
 </head>
 <body>
@@ -420,6 +450,16 @@ body.gh #bCatch{display:flex}
 
   <div id="gfb" style="display:none"></div>
   <button id="bCatch" aria-label="Łap ducha (przytrzymaj)">ŁAP</button>
+  <button id="bFace" type="button" aria-label="Zapisz twarz z kilku stron">SKANUJ TWARZ</button>
+  <div id="enroll" aria-live="polite">
+    <div id="enHead"><div id="enWho"></div><div id="enPose"></div><div id="enProg"></div>
+    <div id="enHint"></div></div><div id="enFb"></div>
+    <div id="enBtns">
+      <button id="enRetake" type="button">[ POWTÓRZ ]</button>
+      <button id="enDone" type="button" disabled>[ ZAKOŃCZ ]</button>
+      <button id="enCancel" type="button">[ ANULUJ ]</button>
+    </div>
+  </div>
 
   <div id="bar">
     <button class="cb" id="bBase"><span class="g">☺</span><span>BAZA</span></button>
@@ -723,7 +763,7 @@ async function detect(img, minScore) {
   const t = tf.tidy(() => tf.browser.fromPixels(img));
   try {
     const res = await fa.detectAllFaces(t, opts).withFaceLandmarks().withFaceDescriptors();
-    return res.map(r => ({ box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height], score: r.detection.score, desc: Array.from(r.descriptor) }));
+    return res.map(r => ({ box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height], score: r.detection.score, desc: Array.from(r.descriptor), pts: (r.landmarks && r.landmarks.positions || []).map(p => [p.x, p.y]) }));
   } finally { t.dispose(); }
 }
 self.onmessage = async e => {
@@ -1101,7 +1141,7 @@ function faceDetect(img, min) {
         const t0 = performance.now(), fa = F.main, tens = fa.tf.browser.fromPixels(img);
         try {
           const res = await fa.detectAllFaces(tens, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: min })).withFaceLandmarks().withFaceDescriptors();
-          resolve({ ms: performance.now() - t0, faces: res.map(r => ({ box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height], score: r.detection.score, desc: Array.from(r.descriptor) })) });
+          resolve({ ms: performance.now() - t0, faces: res.map(r => ({ box: [r.detection.box.x, r.detection.box.y, r.detection.box.width, r.detection.box.height], score: r.detection.score, desc: Array.from(r.descriptor), pts: (r.landmarks && r.landmarks.positions || []).map(p => [p.x, p.y]) })) });
         } catch (e) { resolve({ error: String((e && e.message) || e) }); } finally { tens.dispose(); }
       })();
       return;
@@ -1355,10 +1395,10 @@ const profOf = t => t.person.pid == null ? null : (t.g === 'H' ? getProfile(t.pe
 function label(t) {
   if (t.g === 'O') return baseName(t);
   const p = t.person, pr = profOf(t);
-  if (p.manual && pr) return `ZNANY: ${pr.name}`;
-  if (!S.autoName) return baseName(t);
+  if (p.manual && pr) return p.pct != null ? `ZNANY: ${pr.name} (${p.pct}%)` : `ZNANY: ${pr.name}`;
   if (p.state === 'known' && pr) return `ZNANY: ${pr.name} (${p.pct}%)`;
   if (p.state === 'maybe' && pr) return `PODOBNY DO: ${pr.name}? (${p.pct}%)`;
+  if (!S.autoName) return baseName(t);
   if (p.state === 'new') return t.g === 'H' ? 'NIEZNANY' : `NOWE ZWIERZĘ #${t.id}`;
   if (t.g === 'H' && S.profiles.length) {
     if (p.state === 'noface') return 'BRAK TWARZY (odwróć się)';
@@ -1822,13 +1862,15 @@ async function askPersist() {
 const fdist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return Math.sqrt(s); };
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 const pctA = s => Math.round(clamp((s - .45) / .5, 0, 1) * 100);
-function matchProfile(desc) {      // best profile + margin to the runner-up profile (a name is only proposed when it clearly wins)
-  let best = null, bd = 9, second = 9;
+function matchProfile(desc) {      // min distance over all stored descriptors (multi-angle); mean of best-2 is used for the % label
+  let best = null, bd = 9, second = 9, bMean = 9;
   for (const p of S.profiles) {
-    let pm = 9; for (const e of p.embs) { const d = fdist(desc, e); if (d < pm) pm = d; }
-    if (pm < bd) { second = bd; bd = pm; best = p; } else if (pm < second) second = pm;
+    if (!p.embs || !p.embs.length) continue;
+    const ds = p.embs.map(e => fdist(desc, e)).sort((a, b) => a - b);
+    const pm = ds[0], mean = ds.length >= 2 ? (ds[0] + ds[1]) / 2 : pm;
+    if (pm < bd) { second = bd; bd = pm; bMean = mean; best = p; } else if (pm < second) second = pm;
   }
-  return { p: best, d: bd, d2: second, ok: !!best && bd < KNOWN_D && (second - bd) >= MARGIN_D };
+  return { p: best, d: bd, d2: second, mean: bMean, ok: !!best && bd < KNOWN_D && (second - bd) >= MARGIN_D };
 }
 function matchApp(emb) {
   let best = null, bs = -1;
@@ -1900,12 +1942,13 @@ function applyFace(t, f, now) {
   if (m.ok) {                                         // strict distance + margin over the 2nd profile + 2 consecutive agreeing frames
     if (p.cpid === m.p.id) p.cn++; else { p.cpid = m.p.id; p.cn = 1; }
     if (p.cn >= 2) {
-      p.state = 'known'; p.pid = m.p.id; p.d = m.d; p.pct = pctOf(m.d); p.nnew = 0; announce(t, m.p);
-      if (m.d < .32 && now - (m.p.lastAuto || 0) > 15000) { m.p.lastAuto = now; addCapped(m.p.embs, Array.from(f.desc), 12, 3); dbPut('faces', m.p); autoApp(t, m.p); }
+      p.state = 'known'; p.pid = m.p.id; p.d = m.d; p.pct = pctOf(m.mean != null ? m.mean : m.d); p.nnew = 0; announce(t, m.p);
+      if (S.autoName && m.d < .32 && now - (m.p.lastAuto || 0) > 15000) { m.p.lastAuto = now; addCapped(m.p.embs, Array.from(f.desc), 12, 3); dbPut('faces', m.p); autoApp(t, m.p); }
     }
   } else {
     p.cpid = null; p.cn = 0; p.nnew++;
-    if (p.state !== 'known' || p.nnew >= 2) {
+    if (p.state === 'known' && p.nnew >= 2) { p.state = 'unk'; p.pid = null; p.d = m.d; }
+    else if (S.autoName && (p.state !== 'known' || p.nnew >= 2)) {
       if (p.state !== 'new') log(`NIEZNANY: ${baseName(t)}`, 'warn');
       p.state = 'new'; p.pid = null; p.d = m.d;
     }
@@ -1930,8 +1973,9 @@ async function animalTry(t) {
   }
 }
 async function matchTick(now) {
-  if (!S.autoName || S.tainted || now < S.nextMatch) return;
-  const needFace = S.profiles.length > 0, needEmb = hasAppEmbs() || S.animals.some(a => a.embs && a.embs.length);
+  if (S.enroll && S.enroll.active) { enrollPreview(now); return; }
+  if (S.tainted || now < S.nextMatch) return;
+  const needFace = S.profiles.length > 0, needEmb = S.autoName && (hasAppEmbs() || S.animals.some(a => a.embs && a.embs.length));
   if (needFace && S.ready) faceKick(now);
   if (needEmb) embedKick(now);
   if (S.matchBusy || S.scanBusy) return;
@@ -2037,6 +2081,7 @@ stage.addEventListener('click', e => onTap(e.clientX, e.clientY));
 
 /* ---------- sheets: settings, database ---------- */
 function openPanel(id) {
+  if (S.enroll && S.enroll.active) enrollCancel();
   closePanels(true);
   S.panel = id; $('#' + id).classList.add('show');
   if (id === 'chat') chatOpened(); else if (id === 'games') gamesOpened(); else if (id === 'dbp') renderDb(); else if (id === 'src') renderSrc(); else { renderStats(); refreshNetInfo(); }
@@ -2056,7 +2101,7 @@ function renderDb() {
     : `Zapisane zwierzęta: ${S.animals.length}. Rozpoznawanie po wyglądzie (podobieństwo – może mylić podobne zwierzęta). Dane tylko w tej przeglądarce.`;
   const list = $('#plist'); list.textContent = '';
   const arr = dbTab === 'F' ? S.profiles : S.animals;
-  if (!arr.length) { const d = document.createElement('div'); d.className = 'statbox'; d.textContent = dbTab === 'F' ? 'Brak zapisanych twarzy. Zaznacz osobę na ekranie i naciśnij IMIĘ (klawisz N).' : 'Brak zapisanych zwierząt. Zaznacz zwierzę na ekranie i naciśnij IMIĘ (klawisz N).'; list.appendChild(d); }
+  if (!arr.length) { const d = document.createElement('div'); d.className = 'statbox'; d.textContent = dbTab === 'F' ? 'Brak zapisanych twarzy. W zakładce kamery stuknij SKANUJ TWARZ i zrób zdjęcia z kilku stron, albo zaznacz osobę i naciśnij IMIĘ.' : 'Brak zapisanych zwierząt. Zaznacz zwierzę na ekranie i naciśnij IMIĘ (klawisz N).'; list.appendChild(d); }
   for (const it of arr.slice().reverse()) {
     const row = document.createElement('div'); row.className = 'prow';
     if (it.thumb) { const im = document.createElement('img'); im.src = it.thumb; row.appendChild(im); } else { const ph = document.createElement('div'); ph.className = 'ph'; row.appendChild(ph); }
@@ -2070,7 +2115,13 @@ function renderDb() {
     bs.append(mkBtn('Nazwa', async () => {
       const v = await ask({ title: 'ZMIEŃ NAZWĘ', input: true, def: it.name, ok: 'Zapisz' });
       if (v) { it.name = v; await dbPut(dbTab === 'F' ? 'faces' : 'animals', it); renderDb(); }
-    }), mkBtn('Usuń', async () => {
+    }));
+    if (dbTab === 'F') bs.append(mkBtn('Usuń skany', async () => {
+      const n = (it.embs && it.embs.length) || 0;
+      const v = await ask({ title: 'USUNĄĆ SKANY?', text: `Usunąć ${n} skanów twarzy „${it.name}”? Imię zostanie, ale rozpoznawanie przestanie działać, aż zrobisz nowy zapis (SKANUJ TWARZ).`, ok: 'Usuń skany' });
+      if (v) { it.embs = []; it.app = []; it.scans = 0; it.thumb = null; await dbPut('faces', it); resetIdent('H', it.id); renderDb(); }
+    }));
+    bs.append(mkBtn('Usuń', async () => {
       const v = await ask({ title: 'USUNĄĆ?', text: `„${it.name}” zostanie trwale usunięty z tej przeglądarki.`, ok: 'Usuń' });
       if (v) {
         await dbDel(dbTab === 'F' ? 'faces' : 'animals', it.id);
@@ -2102,7 +2153,7 @@ function renderStats() {
     `STRUMIEŃ WIDEO: ${video.videoWidth || 0}x${video.videoHeight || 0} · poziom ${S.res.level ? 'WYSOKI (zoom)' : 'bazowy'}${S.res.fail ? ' · wyższa rozdzielczość niedostępna' : ''} · wyświetlanie: pełna rozdzielczość (<video> + CSS)\n` +
     `WYKRYWANIE: ${S.backend ? S.backend.toUpperCase() + (S.mode === 'worker' ? ' (worker)' : '') : '—'} · ${S.nnFps ? S.nnFps.toFixed(1) : '—'}/s · ${S.infMs ? Math.round(S.infMs) : '—'} ms\n` +
     `BAZA: ${S.profiles.length} twarzy · ${S.animals.length} zwierząt · ${S.dbOk ? 'IndexedDB' : 'pamięć tymczasowa'} · trwałe: ${D.persisted}\n` +
-    `Wersja: v6.8.3-engine-recover · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
+    `Wersja: v6.9-face-enroll · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
     `SIEĆ: ${navigator.onLine === false ? 'OFFLINE' : 'online'} · SERWIS WORKER: ${NET.sw} · pamięć aplikacji: ${NET.shell || '—'}\n` +
     `MODELE OFFLINE: ${Object.entries(MSETS).map(([k, v]) => `${v.n} ${NET.cached[k] === null ? '…' : NET.cached[k] ? 'POBRANE' : 'brak'}`).join(' · ')} · zajęte ${NET.usage || '—'}\n` +
     `${aiShort() || 'AI: —'}${S.aiErr ? ' (' + S.aiErr + ')' : ''}\n` +
@@ -2194,6 +2245,223 @@ async function enrollFace(t, first, min, n = ENR_N, title = 'SKAN') {
   if (samples.length < n && min) toast(`Uwaga: zebrano tylko ${samples.length} z ${n} skanów – rozpoznawanie może być słabsze.`, 4500);
   return { samples };
 }
+
+/* ---------- v6.9: shutter-driven multi-angle face enrollment ---------- */
+const ENROLL_STEPS = [
+  { id: 'front', title: 'NA WPROST', yaw: [-0.16, 0.16], pitch: [-0.20, 0.20], hint: 'Patrz prosto w kamerę i zrób zdjęcie przyciskiem w kółku.' },
+  { id: 'left',  title: 'LEKKO W LEWO', yaw: [-0.58, -0.17], hint: 'Obróć głowę lekko w lewo (tak jak na ekranie) i zrób zdjęcie.' },
+  { id: 'right', title: 'LEKKO W PRAWO', yaw: [0.17, 0.58], hint: 'Obróć głowę lekko w prawo (tak jak na ekranie) i zrób zdjęcie.' },
+  { id: 'up',    title: 'LEKKO W GÓRĘ', pitch: [0.10, 0.60], hint: 'Unieś brodę lekko w górę i zrób zdjęcie.' },
+  { id: 'down',  title: 'LEKKO W DÓŁ', pitch: [-0.60, -0.10], hint: 'Opuść brodę lekko w dół i zrób zdjęcie.' }
+];
+const ENROLL_MIN = 3, ENROLL_SHARP = 28, ENROLL_FRAC = 0.11;
+function facePose(pts, mirrored) {
+  if (!pts || pts.length < 68) return { yaw: 0, pitch: 0 };
+  const P = i => ({ x: pts[i][0], y: pts[i][1] });
+  const nose = P(30), lJaw = P(0), rJaw = P(16), chin = P(8);
+  const lEye = { x: (P(36).x + P(39).x) / 2, y: (P(36).y + P(39).y) / 2 };
+  const rEye = { x: (P(42).x + P(45).x) / 2, y: (P(42).y + P(45).y) / 2 };
+  const left = nose.x - lJaw.x, right = rJaw.x - nose.x;
+  let yaw = (right - left) / Math.max(8, right + left);
+  const midEyeY = (lEye.y + rEye.y) / 2;
+  const mouthY = (P(48).y + P(54).y) / 2;
+  const faceH = Math.max(8, chin.y - midEyeY);
+  const pitch = ((midEyeY + mouthY) / 2 - nose.y) / faceH;
+  if (mirrored) yaw = -yaw;
+  return { yaw, pitch };
+}
+function faceSharp(img, box) {
+  if (!img || !box) return 999;
+  const iw = img.width, ih = img.height, data = img.data;
+  let x0 = Math.max(1, Math.floor(box[0])), y0 = Math.max(1, Math.floor(box[1]));
+  let x1 = Math.min(iw - 1, Math.ceil(box[0] + box[2])), y1 = Math.min(ih - 1, Math.ceil(box[1] + box[3]));
+  if (x1 - x0 < 8 || y1 - y0 < 8) return 0;
+  const step = Math.max(1, Math.floor(Math.max(x1 - x0, y1 - y0) / 48));
+  const gray = (x, y) => { const i = (y * iw + x) * 4; return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; };
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+    const L = gray(x - 1, y) + gray(x + 1, y) + gray(x, y - 1) + gray(x, y + 1) - 4 * gray(x, y);
+    sum += L; sum2 += L * L; n++;
+  }
+  return n ? (sum2 / n) - (sum / n) * (sum / n) : 0;
+}
+function enrollValidate(faces, step, prev, opts) {
+  const st = typeof step === 'number' ? ENROLL_STEPS[step] : step;
+  const o = opts || {};
+  const list = (faces || []).filter(f => f && (f.score == null || f.score >= 0.4));
+  if (!list.length) return { ok: false, code: 'none', msg: 'BRAK TWARZY' };
+  if (list.length > 1) return { ok: false, code: 'many', msg: 'ZA DUŻO TWARZY' };
+  const f = list[0];
+  const frac = f.frac != null ? f.frac : (f.box && o.w ? f.box[2] / o.w : 1);
+  if (frac < ENROLL_FRAC) return { ok: false, code: 'far', msg: 'ZA DALEKO' };
+  if (f.sharp != null && f.sharp < ENROLL_SHARP) return { ok: false, code: 'blur', msg: 'NIEWYRAŹNIE' };
+  const pose = f.pose || facePose(f.pts, o.mirrored);
+  f.pose = pose;
+  if (st && st.yaw) {
+    const [a, b] = st.yaw;
+    if (pose.yaw < a || pose.yaw > b) {
+      const wantLeft = st.id === 'left' || (st.id === 'front' && pose.yaw > 0.02);
+      const wantRight = st.id === 'right' || (st.id === 'front' && pose.yaw < -0.02);
+      const hint = wantLeft ? ' — W LEWO' : wantRight ? ' — W PRAWO' : '';
+      return { ok: false, code: 'pose', msg: 'OBRÓĆ GŁOWĘ BARDZIEJ' + hint, pose };
+    }
+  }
+  if (st && st.pitch) {
+    const [a, b] = st.pitch;
+    if (pose.pitch < a || pose.pitch > b) {
+      const hint = st.id === 'up' || pose.pitch < a ? ' — W GÓRĘ' : ' — W DÓŁ';
+      return { ok: false, code: 'pose', msg: 'OBRÓĆ GŁOWĘ BARDZIEJ' + hint, pose };
+    }
+  }
+  if (prev && prev.length && f.desc && fdist(f.desc, prev[0].desc) > 0.62)
+    return { ok: false, code: 'other', msg: 'TO CHYBA INNA OSOBA' };
+  return { ok: true, code: 'ok', msg: 'OK', face: f, pose };
+}
+function enrollUi() {
+  const E = S.enroll; if (!E) return;
+  const st = ENROLL_STEPS[E.i] || ENROLL_STEPS[ENROLL_STEPS.length - 1];
+  $('#enWho').textContent = E.who && E.who.name ? E.who.name : '';
+  $('#enPose').textContent = st.title;
+  $('#enProg').textContent = `${E.samples.length}/${ENROLL_STEPS.length}`;
+  $('#enHint').textContent = st.hint;
+  $('#enFb').textContent = E.fb || '';
+  $('#enFb').dataset.k = E.fbCode || '';
+  const fin = $('#enDone'); if (fin) fin.disabled = E.samples.length < ENROLL_MIN;
+  const rt = $('#enRetake'); if (rt) rt.disabled = !E.samples.length;
+}
+function enrollStop() {
+  document.body.classList.remove('enroll');
+  const el = $('#enroll'); if (el) el.classList.remove('on');
+  S.enroll = null;
+}
+function enrollCancel() {
+  const E = S.enroll;
+  enrollStop();
+  if (E && E.fin) { const f = E.fin; E.fin = null; f({ id: 'cancel' }); }
+}
+async function enrollCapture() {
+  const cv = captureRegion(0, 0, 1, 1, 640, 2);
+  if (!cv) return { faces: [], cv: null, w: 0, h: 0, error: 'no frame' };
+  const img = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height);
+  const m = await faceDetect(img, .35);
+  if (m.error) return { faces: [], cv, w: cv.width, h: cv.height, error: m.error };
+  const faces = (m.faces || []).map(f => ({
+    box: f.box, score: f.score, desc: f.desc, pts: f.pts,
+    frac: f.box[2] / cv.width,
+    sharp: faceSharp(img, f.box),
+    pose: facePose(f.pts, S.mirrored)
+  }));
+  return { faces, cv, w: cv.width, h: cv.height, img };
+}
+function enrollThumb(cv, f) {
+  try {
+    const [bx, by, bw, bh] = f.box, m2 = Math.max(bw, bh) * .3, side = Math.max(bw, bh) + 2 * m2;
+    const th = document.createElement('canvas'); th.width = th.height = 96;
+    th.getContext('2d').drawImage(cv, bx + bw / 2 - side / 2, by + bh / 2 - side / 2, side, side, 0, 0, 96, 96);
+    return th.toDataURL('image/jpeg', .7);
+  } catch (e) { return null; }
+}
+async function enrollPreview(now) {
+  const E = S.enroll; if (!E || !E.active || E.busy) return;
+  if (now && E.prevAt && now - E.prevAt < 380) return;
+  if (now) E.prevAt = now;
+  if (E.prevBusy) return;
+  E.prevBusy = true;
+  try {
+    if (!S.face.ready) { E.fb = 'ŁADOWANIE…'; E.fbCode = ''; enrollUi(); return; }
+    const got = await enrollCapture();
+    if (!S.enroll || S.enroll !== E) return;
+    const v = enrollValidate(got.faces, E.i, E.samples, { w: got.w, mirrored: S.mirrored });
+    if (v.ok) { E.fb = 'OK — ZRÓB ZDJĘCIE'; E.fbCode = 'ok'; }
+    else { E.fb = v.msg; E.fbCode = v.code; }
+    enrollUi();
+  } catch (e) {}
+  finally { E.prevBusy = false; }
+}
+async function enrollShot() {
+  const E = S.enroll; if (!E || !E.active || E.busy) return;
+  if (!hasFrames()) { E.fb = 'BRAK OBRAZU'; E.fbCode = 'err'; enrollUi(); return; }
+  E.busy = true;
+  try {
+    const fl = $('#flash'); if (fl) { fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
+    try { sfx.snap(); } catch (e) {}
+    const got = await enrollCapture();
+    const v = enrollValidate(got.faces, E.i, E.samples, { w: got.w, mirrored: S.mirrored });
+    if (!v.ok) { E.fb = v.msg; E.fbCode = v.code; enrollUi(); return; }
+    const face = v.face;
+    if (!face.thumb && got.cv) face.thumb = enrollThumb(got.cv, face);
+    E.samples.push(face);
+    E.fb = 'OK'; E.fbCode = 'ok';
+    try { sfx.tick(); } catch (e) {}
+    if (E.i < ENROLL_STEPS.length - 1) E.i++;
+    enrollUi();
+    if (E.samples.length >= ENROLL_STEPS.length) await enrollFinish();
+  } catch (e) {
+    E.fb = 'BŁĄD'; E.fbCode = 'err'; enrollUi();
+  } finally { if (S.enroll === E) E.busy = false; }
+}
+function enrollRetake() {
+  const E = S.enroll; if (!E || !E.samples.length) return;
+  E.samples.pop();
+  E.i = Math.min(E.samples.length, ENROLL_STEPS.length - 1);
+  E.fb = 'POWTÓRZ UJĘCIE'; E.fbCode = '';
+  enrollUi();
+}
+async function enrollFinish() {
+  const E = S.enroll; if (!E) return;
+  if (E.samples.length < ENROLL_MIN) { E.fb = `ZA MAŁO SKANÓW (${E.samples.length}/${ENROLL_MIN})`; E.fbCode = 'far'; enrollUi(); return; }
+  const who = E.who, isNew = E.isNew;
+  for (const s of E.samples) addCapped(who.embs, Array.from(s.desc), 16, 5);
+  who.scans = (who.scans || 0) + E.samples.length;
+  who.last = Date.now();
+  if (!who.thumb) who.thumb = (E.samples[0] && E.samples[0].thumb) || null;
+  if (isNew) { who.first = who.first || Date.now(); await dbPut('faces', who); S.profiles.push(who); askPersist(); }
+  else await dbPut('faces', who);
+  const t = S.tracks.filter(x => x.confirmed && x.g === 'H' && performance.now() - x.last < 800).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  if (t) setManual(t, 'face', who, 100);
+  const n = E.samples.length;
+  log(`ZAPISANO TWARZ: ${who.name} (${n} ujęć)`, 'warn');
+  const fin = E.fin; enrollStop();
+  if (n < ENROLL_STEPS.length) toast(`Zapisano „${who.name}” (${n} z ${ENROLL_STEPS.length} ujęć). Rozpoznawanie może być słabsze z brakujących stron.`, 5000);
+  else toast(`Zapisano „${who.name}” (${n} ujęć z kilku stron).`, 4000);
+  if (fin) fin({ id: 'ok', who, n });
+}
+function enrollBegin(who, isNew) {
+  closePanels(); hideCard(); hideToast(); ncDone({ id: 'cancel' });
+  S.enroll = { active: true, who, isNew: !!isNew, i: 0, samples: [], fb: '', fbCode: '', busy: false, prevAt: 0, prevBusy: false, fin: null };
+  document.body.classList.add('enroll');
+  $('#enroll').classList.add('on');
+  enrollUi();
+  return new Promise(res => { S.enroll.fin = res; });
+}
+async function scanFaceFlow() {
+  if (S.enroll && S.enroll.active) return;
+  if (S.scanBusy) return;
+  if (!S.started) { toast('Najpierw uruchom kamerę.', 2500); return; }
+  closePanels();
+  if (S.tainted) { toast(TAINT_MSG, 5000); return; }
+  if (aiBlocked('face')) { await needNetCard('twarzy'); return; }
+  S.scanBusy = true;
+  try {
+    if (!(await faceReady('Ładowanie modułu twarzy…'))) return;
+    const a = await askName('ZAPISZ TWARZ', 'Wpisz imię nowej osoby albo wybierz już zapisaną. Potem zrób zdjęcia z kilku stron zwykłym przyciskiem aparatu.', S.profiles.map(p => p.name), `OSOBA #${nextPersonNo()}`);
+    if (!a) return;
+    let who = null, isNew = false;
+    if (a.idx != null) who = S.profiles[a.idx];
+    else {
+      const name = (a.name || '').trim();
+      if (!name) return;
+      const ex = S.profiles.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (ex) who = ex;
+      else { who = { name, embs: [], app: [], thumb: null, first: Date.now(), last: Date.now(), seen: 0, scans: 0 }; isNew = true; }
+    }
+    await enrollBegin(who, isNew);
+  } catch (e) {
+    enrollStop();
+    toast('Błąd zapisu twarzy: ' + ((e && e.message) || e), 4500);
+  } finally { S.scanBusy = false; }
+}
+
 async function nameHuman(t) {
   if (!(await faceReady('Ładowanie modułu twarzy…'))) return;
   toast('Rozpoznaję twarz… patrz w kamerę', 0);
@@ -3320,18 +3588,18 @@ const AI_HELP = {
   ghosts: st => 'Tak. Łapanie duchów to tryb zabawy — duchy są symulowane, nie prawdziwe.\n\n1. W menu włącz „DETEKTOR DUCHÓW”.\n2. Namierz ducha celownikiem albo po prostu w niego stuknij.\n3. Przytrzymaj przycisk ŁAP, aż pierścień się zapełni.\n4. Jeśli puścisz za wcześnie, duch ucieknie i trzeba zacząć od nowa.\n5. Złapane duchy widać przy liczniku ZŁAPANE.\n\n' + aiLive(st),
   games: st => 'W menu jest zakładka GRY, ze sterowaniem dotykiem i w zielonym stylu aplikacji. Dostępne gry: Snake, Pong, Breakout, Tetris, Space Invaders i Asteroids. Każda zapamiętuje rekord, ma pauzę, grę od nowa i dźwięki do wyłączenia. Na czas gry kamera i detekcja są wstrzymane. Gry działają też offline.',
   zoom: st => 'Zoom jest na suwaku, do 10x, płynny (logarytmiczny). Podwójne stuknięcie w obraz wraca do 1x. Przy większym zbliżeniu aplikacja korzysta z wyższej rozdzielczości, żeby obraz był ostrzejszy. To połączenie zoomu sprzętowego (jeśli telefon go ma) i cyfrowego.',
-  names: st => 'Żeby zapisać imię, wybierz osobę albo zwierzę (albo namierz celownikiem) i stuknij IMIĘ (klawisz N). Potwierdzasz „TO JEST: Imię?” albo wpisujesz imię. Rozpoznawanie działa lokalnie, na telefonie. Automatyczne podpisywanie imion jest w menu, domyślnie wyłączone — możesz je włączyć. W słabym świetle albo z profilu model może się pomylić.',
+  names: st => 'Żeby zapisać twarz z kilku stron, zostań w zakładce kamery i stuknij SKANUJ TWARZ (po lewej, nad paskiem). Wpisz imię albo wybierz już zapisaną osobę, a potem zrób zdjęcie zwykłym przyciskiem aparatu na każdą pozę: NA WPROST, LEKKO W LEWO, LEKKO W PRAWO, LEKKO W GÓRĘ i LEKKO W DÓŁ. Aplikacja sprawdza, czy widać jedną twarz, czy jest dość blisko i czy głowa jest ustawiona jak trzeba. Imię możesz też nadać, wybierając osobę i stukając IMIĘ (klawisz N). Rozpoznawanie działa tylko na tym telefonie, offline. W bazie (przycisk BAZA) usuniesz osobę albo same skany. Automatyczne podpisywanie imion jest w menu, domyślnie wyłączone. W słabym świetle albo z profilu model może się pomylić.',
   record: st => 'Zdjęcie robisz przyciskiem aparatu, film — przyciskiem nagrywania. W poziomie te przyciski są po prawej stronie, na środku krawędzi. Nagrywanie może mieć dźwięk z mikrofonu: w menu jest przełącznik „Nagrywaj dźwięk”. Na wskaźniku widać wtedy REC + MIC.',
   radar: st => 'Radar pokazuje przybliżony kierunek i odległość celów z kamery. Kierunek wynika z położenia w kadrze i typowego kąta widzenia obiektywu, a odległość z wysokości ramki (człowiek ≈ 1,7 m, zwierzęta wg typowych rozmiarów). To SZACUNEK — błąd może sięgać kilkudziesięciu procent. Nie myli się z radarem duchów w trybie zabawy.',
   settings: st => 'Sam nie zmieniam ustawień i nie steruję aplikacją — nie mam do tego dostępu. Mogę ci za to wyjaśnić, jak coś zrobić.' +
-    '\n\nW menu są między innymi: detektor duchów, gry retro, automatyczne imiona, dźwięk nagrań i źródło obrazu. Na ekranie: zdjęcia, nagrania, zoom do 10x, radar i przycisk ŁAP. Imię zapiszesz przyciskiem IMIĘ.' +
+    '\n\nW menu są między innymi: detektor duchów, gry retro, automatyczne imiona, dźwięk nagrań i źródło obrazu. Na ekranie: zdjęcia, nagrania, zoom do 10x, radar, przycisk ŁAP i SKANUJ TWARZ. Twarz z kilku stron zapiszesz przyciskiem SKANUJ TWARZ, imię też przyciskiem IMIĘ.' +
     '\n\nAplikacja potrafi:\n\n• Wykrywać ludzi i zwierzęta na kamerze i pokazywać ich na radarze z przybliżoną odległością.\n• Zapamiętywać imiona: wybierz cel i stuknij IMIĘ (albo klawisz N).\n• Robić zdjęcia i nagrania z dźwiękiem (przyciski na ekranie; w poziomie po prawej).\n• Płynny zoom do 10x (suwak; podwójne stuknięcie wraca do 1x).\n• Tryb zabawy: detektor duchów — namierz ducha i przytrzymaj ŁAP.\n• Gry retro w menu: Snake, Pong, Breakout, Tetris, Space Invaders i Asteroids.\n• Ten czat działa na telefonie, bez internetu (po jednorazowym pobraniu modelu).\n\n' + aiLive(st) + '\nO co chcesz zapytać? Na przykład o duchy, gry, zoom, imiona albo nagrywanie.'
 };
 const AI_INTENT_RE = [
   ['ghosts', /duch|duszk|łapa|lapaniu|\błap\b|detektor/i],
   ['games', /\bgr[yaęi]\b|gier|snake|pong|tetris|breakout|arkanoid|invaders|asteroid/i],
   ['zoom', /zoom|przybli[żz]|powiększ|10\s*x|suwak/i],
-  ['names', /imi[eę]|nazyw|rozpozna[ćc] (twarz|imi|osob)|zapamięt|przycisk imi|auto-imion/i],
+  ['names', /imi[eę]|nazyw|rozpozna|zapamięt|przycisk imi|auto-imion|zapisa[ćc] twarz|skanuj twarz|zapis(?:u|ie)? twarz/i],
   ['record', /nagra[ćc]|nagrani|mikrofon|zdj[eę]c|foto|fotograf|robić zdj/i],
   ['radar', /radar|odległ|jak daleko/i],
   ['settings', /zmienia[ćc]|ustawien|(możesz|umiesz|potrafisz).{0,60}(aplikacj|ustawien|opcj|przełącz)|rzeczy w (tej )?aplikacj/i],
@@ -4155,6 +4423,7 @@ function drawComposite(c, w, h, stamped) {
   }
 }
 function snapshot() {
+  if (S.enroll && S.enroll.active) { enrollShot(); return; }
   if (!hasFrames()) { toast('Najpierw uruchom kamerę.', 2500); return; }
   if (S.tainted) { toast('Zdjęcie niemożliwe: ' + TAINT_MSG, 6000); return; }
   const k = Math.min(3, 2400 / Math.max(S.W, S.H));
@@ -4300,6 +4569,10 @@ function toggleGrid() { S.grid = !S.grid; lsSet('rt_grid', S.grid ? 1 : 0); sync
 function toggleTrails() { S.trails = !S.trails; lsSet('rt_trail', S.trails ? 1 : 0); syncToggles(); }
 $('#bMute').onclick = toggleMute; $('#bObj').onclick = toggleObjects; $('#bPal').onclick = togglePalette;
 $('#bShot').onclick = snapshot; $('#bRec').onclick = toggleRec; $('#bCam').onclick = switchCam; $('#bGrid').onclick = toggleGrid;
+$('#bFace').onclick = () => scanFaceFlow();
+$('#enCancel').onclick = () => enrollCancel();
+$('#enRetake').onclick = () => enrollRetake();
+$('#enDone').onclick = () => enrollFinish();
 $('#bSrc').onclick = () => { S.panel === 'src' ? closePanels() : openPanel('src'); }; $('#bName').onclick = () => nameFlow(); $('#bRet').onclick = toggleRet; $('#bAuto').onclick = toggleAuto;
 $('#bRecAudio').onclick = toggleRecAudio; $('#bTrail').onclick = toggleTrails; $('#bRadar').onclick = toggleRadar; $('#bFull').onclick = toggleFull;
 $('#bSet').onclick = () => { S.panel === 'settings' ? closePanels() : openPanel('settings'); };
@@ -4418,7 +4691,7 @@ $('#boot').addEventListener('click', e => { /* tap anywhere does nothing: camera
 applyPalette(); syncToggles(); renderRet(); resize(); introScreen(); loadDb();
 requestAnimationFrame(frame);
 window.__S = S;
-window.__T = { GM, GAMES, gOpenGame, gToPicker, gRestart, gPause, gOver, AI, aiSnd, aiSystem, aiErrMsg, aiDetect, aiStart, aiSend, aiClear, aiEngineAlive, aiIsDeadErr, aiRecover, aiMarkLost, aiInstallGpuHook, aiWatchDevice, aiUnload, AI_MODELS, AI_BASE_SYS, AI_RETRY_SYS, AI_APP_RE, AI_HELP, AI_SHOTS, AI_FALLBACK, aiIntent, aiHelp, aiRefuse, aiLive, aiBoiler, aiHistory, aiFormat, aiMessages, aiTrimSentence, aiSelect, aiPurge, aiM, aiFlagKey, aiIsIOS, aiDefaultModel, aiNeedsGpu, aiCrashRead, aiCrashMark, aiCrashClear, aiSwitchEngine, aiWgConfig, GH, ghCatchStep, ghTarget, ghTap, ghCatch, ghEscape, ghFbText, GCATCH_R, ghBuildSprites, viewFov, ghLum, ghLumK, ghostMove, ghSpawn, ghRange, ghostSpawnPoint, ghostOccluders, drawGhostsHud, ghSetOn, ghRequestSensors, ghAlpha, ghostTick, ghUi, startRec, toggleRec, hitTest, onTap, localToClient, clientToLocal, snapshot, startRec, stopRec, nameFlow, matchProfile, ensureFace, faceAt, openPanel, closePanels, setZoom, setStream, startCamera, enrollFace, SRC, RET, setRetStyle, toggleRet, ncDone, ncShow, renderBle, ensureEmbed, NET, MSETS, refreshCached, refreshNetInfo, downloadModels, aiBlocked, updNet };
+window.__T = { GM, GAMES, gOpenGame, gToPicker, gRestart, gPause, gOver, AI, aiSnd, aiSystem, aiErrMsg, aiDetect, aiStart, aiSend, aiClear, aiEngineAlive, aiIsDeadErr, aiRecover, aiMarkLost, aiInstallGpuHook, aiWatchDevice, aiUnload, AI_MODELS, AI_BASE_SYS, AI_RETRY_SYS, AI_APP_RE, AI_HELP, AI_SHOTS, AI_FALLBACK, aiIntent, aiHelp, aiRefuse, aiLive, aiBoiler, aiHistory, aiFormat, aiMessages, aiTrimSentence, aiSelect, aiPurge, aiM, aiFlagKey, aiIsIOS, aiDefaultModel, aiNeedsGpu, aiCrashRead, aiCrashMark, aiCrashClear, aiSwitchEngine, aiWgConfig, GH, ghCatchStep, ghTarget, ghTap, ghCatch, ghEscape, ghFbText, GCATCH_R, ghBuildSprites, viewFov, ghLum, ghLumK, ghostMove, ghSpawn, ghRange, ghostSpawnPoint, ghostOccluders, drawGhostsHud, ghSetOn, ghRequestSensors, ghAlpha, ghostTick, ghUi, startRec, toggleRec, hitTest, onTap, localToClient, clientToLocal, snapshot, startRec, stopRec, nameFlow, matchProfile, ensureFace, faceAt, openPanel, closePanels, setZoom, setStream, startCamera, enrollFace, SRC, RET, setRetStyle, toggleRet, ncDone, ncShow, renderBle, ensureEmbed, NET, MSETS, refreshCached, refreshNetInfo, downloadModels, aiBlocked, updNet, ENROLL_STEPS, ENROLL_MIN, facePose, faceSharp, enrollValidate, enrollCapture, enrollShot, enrollRetake, enrollFinish, enrollCancel, enrollBegin, enrollStop, enrollUi, scanFaceFlow, enrollThumb, label };
 if (new URLSearchParams(location.search).has('auto')) start();
 })();
 </script>
