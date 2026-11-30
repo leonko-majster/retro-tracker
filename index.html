@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="app-version" content="2026-11-30-v6.9.1-face-pose">
+<meta name="app-version" content="2026-11-30-v6.9.2-unstick">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Data Center">
@@ -1935,10 +1935,16 @@ async function autoApp(t, prof) {      // remember what this person looks like t
   prof.app = prof.app || []; addCapped(prof.app, Array.from(e), 6, 1); dbPut('faces', prof);
 }
 function applyFace(t, f, now) {
-  const p = t.person; if (p.manual) return true; p.kind = 'face';
+  const p = t.person; p.kind = 'face';
   if (!f) { D.faceNo++; p.nof++; if (p.state === 'unk' && p.nof >= 2) p.state = 'noface'; return false; }
   D.faceOk++; p.nof = 0;
   const m = matchProfile(f.desc); D.lastD = m.d; D.lastD2 = m.d2; D.lastName = m.p ? m.p.name : '';
+  if (p.manual) {
+    const same = m.p && p.pid === m.p.id;
+    if (same && m.d < MAYBE_D) { p.d = m.d; p.pct = pctOf(m.mean != null ? m.mean : m.d); return true; }
+    if (m.d <= MAYBE_D) return true;                       // ambiguous: keep the confirmed name
+    p.manual = false; p.state = 'unk'; p.pid = null; p.cn = 0; p.cpid = null;   // clearly someone else
+  }
   if (m.ok) {                                         // strict distance + margin over the 2nd profile + 2 consecutive agreeing frames
     if (p.cpid === m.p.id) p.cn++; else { p.cpid = m.p.id; p.cn = 1; }
     if (p.cn >= 2) {
@@ -1981,7 +1987,7 @@ async function matchTick(now) {
   if (S.matchBusy || S.scanBusy) return;
   let best = null, bw = 1e12;
   for (const t of S.tracks) {
-    if (!t.confirmed || now - t.last > 600 || t.person.manual) continue;
+    if (!t.confirmed || now - t.last > 600) continue;
     const ok = (t.g === 'H' && needFace && S.face.ready && t.h > .15) || (t.g === 'A' && E.ready && hasAnimalEmbs(t.cls) && t.h > .08);
     if (!ok) continue;
     const wait = t.person.state === 'known' ? 6000 : 600;
@@ -2153,7 +2159,7 @@ function renderStats() {
     `STRUMIEŃ WIDEO: ${video.videoWidth || 0}x${video.videoHeight || 0} · poziom ${S.res.level ? 'WYSOKI (zoom)' : 'bazowy'}${S.res.fail ? ' · wyższa rozdzielczość niedostępna' : ''} · wyświetlanie: pełna rozdzielczość (<video> + CSS)\n` +
     `WYKRYWANIE: ${S.backend ? S.backend.toUpperCase() + (S.mode === 'worker' ? ' (worker)' : '') : '—'} · ${S.nnFps ? S.nnFps.toFixed(1) : '—'}/s · ${S.infMs ? Math.round(S.infMs) : '—'} ms\n` +
     `BAZA: ${S.profiles.length} twarzy · ${S.animals.length} zwierząt · ${S.dbOk ? 'IndexedDB' : 'pamięć tymczasowa'} · trwałe: ${D.persisted}\n` +
-    `Wersja: v6.9.1-face-pose · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
+    `Wersja: v6.9.2-unstick · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
     `SIEĆ: ${navigator.onLine === false ? 'OFFLINE' : 'online'} · SERWIS WORKER: ${NET.sw} · pamięć aplikacji: ${NET.shell || '—'}\n` +
     `MODELE OFFLINE: ${Object.entries(MSETS).map(([k, v]) => `${v.n} ${NET.cached[k] === null ? '…' : NET.cached[k] ? 'POBRANE' : 'brak'}`).join(' · ')} · zajęte ${NET.usage || '—'}\n` +
     `${aiShort() || 'AI: —'}${S.aiErr ? ' (' + S.aiErr + ')' : ''}\n` +

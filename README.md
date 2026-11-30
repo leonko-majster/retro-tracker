@@ -125,3 +125,7 @@ Tests: `v69test.cjs` plus `v683test.cjs`, `v682test.cjs` and `v68test.cjs`.
 ## v6.9.1-face-pose
 **Pose-gate fix after testing on synthetic (not real) faces.** ControlFace10k CC-BY-4.0 images of the same identity at left / front / right 3/4 views showed the yaw sign for LEKKO W LEWO / W PRAWO was reversed relative to the landmark formula, and the ±0.58 cap rejected typical 3/4 turns (yaw ≈ 0.60–0.76). Side ranges are now screen-left = positive yaw `[0.18, 0.88]` and screen-right = negative yaw `[-0.88, -0.18]`. Direction hints turn you back to centre when the head is already past the pose, and sharpness is measured on a fresh frame copy (the face worker was transferring away the ImageData buffer, which made sharpness `NaN`). Front/identity thresholds are unchanged (`KNOWN_D` 0.45).
 Tests: `v69test.cjs` plus a realistic-face pass (`v69r-probe.cjs` / `v69rtest.cjs`) using ControlFace10k (synthetic, CC BY 4.0; not shipped in the app).
+
+## v6.9.2-unstick
+**Drop a stuck name when the face is clearly someone else.** After SKANUJ TWARZ / IMIĘ the current track was marked manual and kept that name even when a different face filled the box (descriptor distance to the saved person was ~1.0, well above the 0.45 / 0.58 thresholds). A clear mismatch (`d > MAYBE_D`) now unsets the manual name so the box can show NIEZNANY or another saved person. Ambiguous distances keep the confirmed name (avoids flicker).
+Tests: `v69test.cjs`, `v69rtest.cjs` (ControlFace10k synthetic faces, CC BY 4.0, not shipped).
