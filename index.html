@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="app-version" content="2026-11-30-v6.9-face-enroll">
+<meta name="app-version" content="2026-11-30-v6.9.1-face-pose">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Data Center">
@@ -2153,7 +2153,7 @@ function renderStats() {
     `STRUMIEŃ WIDEO: ${video.videoWidth || 0}x${video.videoHeight || 0} · poziom ${S.res.level ? 'WYSOKI (zoom)' : 'bazowy'}${S.res.fail ? ' · wyższa rozdzielczość niedostępna' : ''} · wyświetlanie: pełna rozdzielczość (<video> + CSS)\n` +
     `WYKRYWANIE: ${S.backend ? S.backend.toUpperCase() + (S.mode === 'worker' ? ' (worker)' : '') : '—'} · ${S.nnFps ? S.nnFps.toFixed(1) : '—'}/s · ${S.infMs ? Math.round(S.infMs) : '—'} ms\n` +
     `BAZA: ${S.profiles.length} twarzy · ${S.animals.length} zwierząt · ${S.dbOk ? 'IndexedDB' : 'pamięć tymczasowa'} · trwałe: ${D.persisted}\n` +
-    `Wersja: v6.9-face-enroll · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
+    `Wersja: v6.9.1-face-pose · ŹRÓDŁO: ${srcLabel()}${S.tainted ? ' (BEZ CORS: analiza wyłączona)' : ''} · zoom ${(S.zc || 1).toFixed(1)}x (sprzęt ${(S.hwz || 1).toFixed(1)}x + cyfrowy ${(S.dz || 1).toFixed(1)}x)\n\nDIAGNOSTYKA\n` +
     `SIEĆ: ${navigator.onLine === false ? 'OFFLINE' : 'online'} · SERWIS WORKER: ${NET.sw} · pamięć aplikacji: ${NET.shell || '—'}\n` +
     `MODELE OFFLINE: ${Object.entries(MSETS).map(([k, v]) => `${v.n} ${NET.cached[k] === null ? '…' : NET.cached[k] ? 'POBRANE' : 'brak'}`).join(' · ')} · zajęte ${NET.usage || '—'}\n` +
     `${aiShort() || 'AI: —'}${S.aiErr ? ' (' + S.aiErr + ')' : ''}\n` +
@@ -2248,9 +2248,9 @@ async function enrollFace(t, first, min, n = ENR_N, title = 'SKAN') {
 
 /* ---------- v6.9: shutter-driven multi-angle face enrollment ---------- */
 const ENROLL_STEPS = [
-  { id: 'front', title: 'NA WPROST', yaw: [-0.16, 0.16], pitch: [-0.20, 0.20], hint: 'Patrz prosto w kamerę i zrób zdjęcie przyciskiem w kółku.' },
-  { id: 'left',  title: 'LEKKO W LEWO', yaw: [-0.58, -0.17], hint: 'Obróć głowę lekko w lewo (tak jak na ekranie) i zrób zdjęcie.' },
-  { id: 'right', title: 'LEKKO W PRAWO', yaw: [0.17, 0.58], hint: 'Obróć głowę lekko w prawo (tak jak na ekranie) i zrób zdjęcie.' },
+  { id: 'front', title: 'NA WPROST', yaw: [-0.18, 0.18], pitch: [-0.20, 0.20], hint: 'Patrz prosto w kamerę i zrób zdjęcie przyciskiem w kółku.' },
+  { id: 'left',  title: 'LEKKO W LEWO', yaw: [0.18, 0.88], hint: 'Obróć głowę lekko w lewo (tak jak na ekranie) i zrób zdjęcie.' },
+  { id: 'right', title: 'LEKKO W PRAWO', yaw: [-0.88, -0.18], hint: 'Obróć głowę lekko w prawo (tak jak na ekranie) i zrób zdjęcie.' },
   { id: 'up',    title: 'LEKKO W GÓRĘ', pitch: [0.10, 0.60], hint: 'Unieś brodę lekko w górę i zrób zdjęcie.' },
   { id: 'down',  title: 'LEKKO W DÓŁ', pitch: [-0.60, -0.10], hint: 'Opuść brodę lekko w dół i zrób zdjęcie.' }
 ];
@@ -2294,22 +2294,24 @@ function enrollValidate(faces, step, prev, opts) {
   const f = list[0];
   const frac = f.frac != null ? f.frac : (f.box && o.w ? f.box[2] / o.w : 1);
   if (frac < ENROLL_FRAC) return { ok: false, code: 'far', msg: 'ZA DALEKO' };
-  if (f.sharp != null && f.sharp < ENROLL_SHARP) return { ok: false, code: 'blur', msg: 'NIEWYRAŹNIE' };
+  if (f.sharp != null && isFinite(f.sharp) && f.sharp < ENROLL_SHARP) return { ok: false, code: 'blur', msg: 'NIEWYRAŹNIE' };
   const pose = f.pose || facePose(f.pts, o.mirrored);
   f.pose = pose;
   if (st && st.yaw) {
     const [a, b] = st.yaw;
     if (pose.yaw < a || pose.yaw > b) {
-      const wantLeft = st.id === 'left' || (st.id === 'front' && pose.yaw > 0.02);
-      const wantRight = st.id === 'right' || (st.id === 'front' && pose.yaw < -0.02);
-      const hint = wantLeft ? ' — W LEWO' : wantRight ? ' — W PRAWO' : '';
-      return { ok: false, code: 'pose', msg: 'OBRÓĆ GŁOWĘ BARDZIEJ' + hint, pose };
+      let hint = '';
+      if (st.id === 'front') hint = pose.yaw > 0 ? ' — W PRAWO' : ' — W LEWO';
+      else if (st.id === 'left') hint = pose.yaw < a ? ' — W LEWO' : ' — TROCHĘ W PRAWO';
+      else if (st.id === 'right') hint = pose.yaw > b ? ' — W PRAWO' : ' — TROCHĘ W LEWO';
+      const tooFar = (st.id === 'left' && pose.yaw > b) || (st.id === 'right' && pose.yaw < a);
+      return { ok: false, code: 'pose', msg: (tooFar ? 'ZA BARDZO' : 'OBRÓĆ GŁOWĘ BARDZIEJ') + hint, pose };
     }
   }
   if (st && st.pitch) {
-    const [a, b] = st.pitch;
-    if (pose.pitch < a || pose.pitch > b) {
-      const hint = st.id === 'up' || pose.pitch < a ? ' — W GÓRĘ' : ' — W DÓŁ';
+    const [lo, hi] = st.pitch;
+    if (pose.pitch < lo || pose.pitch > hi) {
+      const hint = pose.pitch < lo ? ' — W GÓRĘ' : ' — W DÓŁ';
       return { ok: false, code: 'pose', msg: 'OBRÓĆ GŁOWĘ BARDZIEJ' + hint, pose };
     }
   }
@@ -2342,13 +2344,15 @@ function enrollCancel() {
 async function enrollCapture() {
   const cv = captureRegion(0, 0, 1, 1, 640, 2);
   if (!cv) return { faces: [], cv: null, w: 0, h: 0, error: 'no frame' };
-  const img = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height);
+  const ctx2 = cv.getContext('2d', { willReadFrequently: true });
+  const img = ctx2.getImageData(0, 0, cv.width, cv.height);
   const m = await faceDetect(img, .35);
   if (m.error) return { faces: [], cv, w: cv.width, h: cv.height, error: m.error };
+  const pix = ctx2.getImageData(0, 0, cv.width, cv.height);
   const faces = (m.faces || []).map(f => ({
     box: f.box, score: f.score, desc: f.desc, pts: f.pts,
     frac: f.box[2] / cv.width,
-    sharp: faceSharp(img, f.box),
+    sharp: faceSharp(pix, f.box),
     pose: facePose(f.pts, S.mirrored)
   }));
   return { faces, cv, w: cv.width, h: cv.height, img };
